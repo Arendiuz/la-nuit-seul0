@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Nuit Seul - Jeu d'Horreur 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #objective {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-left: 3px solid #ff4444;
+            max-width: 300px;
+            font-size: 14px;
+            pointer-events: all;
+        }
+
+        #timer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px 25px;
+            font-size: 22px;
+            border: 2px solid #444;
+        }
+
+        #sanity-container {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
+            pointer-events: all;
+        }
+
+        #sanity-label {
+            font-size: 12px;
+            margin-bottom: 5px;
+            color: #aaa;
+        }
+
+        #sanity-bar {
+            width: 200px;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #444;
+            overflow: hidden;
+        }
+
+        #sanity-fill {
+            height: 100%;
+            background: linear-gradient(to right, #ff0000, #ffff00, #00ff00);
+            width: 100%;
+            transition: width 0.5s;
+        }
+
+        #interaction-prompt {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border: 2px solid #888;
+            display: none;
+            font-size: 16px;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+        }
+
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.6);
+        }
+
+        #crosshair::before {
+            width: 2px;
+            height: 20px;
+            left: 9px;
+        }
+
+        #crosshair::after {
+            width: 20px;
+            height: 2px;
+            top: 9px;
+        }
+
+        #start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            pointer-events: all;
+        }
+
+        #start-screen h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #ff0000;
+            animation: flicker 3s infinite;
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        #start-btn {
+            padding: 20px 40px;
+            font-size: 24px;
+            background: #ff0000;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s;
+            pointer-events: all;
+        }
+
+        #start-btn:hover {
+            background: #cc0000;
+            box-shadow: 0 0 20px #ff0000;
+        }
+
+        #instructions {
+            margin-top: 30px;
+            color: #888;
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        #narrative-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            pointer-events: all;
+        }
+
+        #narrative-text {
+            max-width: 800px;
+            font-size: 20px;
+            line-height: 1.8;
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 0 40px;
+        }
+
+        #choices-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-width: 800px;
+            width: 100%;
+            padding: 0 40px;
+        }
+
+        .choice-btn {
+            background: rgba(20, 20, 20, 0.95);
+            border: 2px solid #555;
+            color: #fff;
+            padding: 20px 30px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Courier New', monospace;
+            text-align: left;
+            pointer-events: all;
+        }
+
+        .choice-btn:hover {
+            background: rgba(60, 60, 60, 0.95);
+            border-color: #888;
+            transform: translateX(10px);
+        }
+
+        #game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            pointer-events: all;
+        }
+
+        #game-over h2 {
+            font-size: 42px;
+            margin-bottom: 20px;
+            color: #ff0000;
+        }
+
+        .restart-btn {
+            margin-top: 20px;
+            padding: 15px 30px;
+            font-size: 18px;
+            background: #444;
+            border: 2px solid #888;
+            color: #fff;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            pointer-events: all;
+        }
+
+        .restart-btn:hover {
+            background: #666;
+        }
+
+        #vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            box-shadow: inset 0 0 150px rgba(0,0,0,0.9);
+            pointer-events: none;
+        }
+
+        .fade-in {
+            animation: fadeIn 1s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+    
+    <div id="ui-overlay">
+        <div id="vignette"></div>
+        <div id="crosshair"></div>
+        
+        <div id="objective">
+            <strong>OBJECTIF:</strong>
+            <p id="objective-text">Survivez jusqu'à l'aube</p>
+        </div>
+
+        <div id="timer">23:47</div>
+
+        <div id="sanity-container">
+            <div id="sanity-label">SANTÉ MENTALE</div>
+            <div id="sanity-bar">
+                <div id="sanity-fill"></div>
+            </div>
+        </div>
+
+        <div id="interaction-prompt">
+            Appuyez sur E pour interagir
+        </div>
+    </div>
+
+    <div id="start-screen">
+        <h1>LA NUIT SEUL</h1>
+        <p style="margin-bottom: 20px; color: #888; font-size: 18px;">Un jeu d'horreur narratif en 3D</p>
+        <button id="start-btn">COMMENCER</button>
+        <div id="instructions">
+            <p><strong>GAMEPLAY:</strong></p>
+            <p>Faites des choix narratifs, puis explorez les scènes en 3D</p>
+            <p><strong>CONTRÔLES 3D:</strong></p>
+            <p>ZQSD - Se déplacer | Souris - Regarder | E - Interagir</p>
+        </div>
+    </div>
+
+    <div id="narrative-screen">
+        <div id="narrative-text"></div>
+        <div id="choices-container"></div>
+    </div>
+
+    <div id="game-over">
+        <h2 id="end-title">FIN</h2>
+        <p id="end-message" style="font-size: 20px; margin-bottom: 10px;"></p>
+        <button class="restart-btn" onclick="location.reload()">RECOMMENCER</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Variables Three.js
+        let scene, camera, renderer, clock;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let velocity = new THREE.Vector3();
+        let direction = new THREE.Vector3();
+        let isRunning = false;
+        let sanity = 100;
+        let gameTime = { hours: 23, minutes: 47 };
+        let gameStarted = false;
+        let in3DMode = false;
+        let interactableObjects = [];
+        let raycaster = new THREE.Raycaster();
+        let pointerLocked = false;
+        let currentSceneData = null;
+        
+        const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+        const PI_2 = Math.PI / 2;
+
+        // Elements DOM
+        const canvas = document.getElementById('game-canvas');
+        const startScreen = document.getElementById('start-screen');
+        const startBtn = document.getElementById('start-btn');
+        const narrativeScreen = document.getElementById('narrative-screen');
+        const narrativeText = document.getElementById('narrative-text');
+        const choicesContainer = document.getElementById('choices-container');
+        const objectiveText = document.getElementById('objective-text');
+        const timerEl = document.getElementById('timer');
+        const sanityFill = document.getElementById('sanity-fill');
+        const interactionPrompt = document.getElementById('interaction-prompt');
+        const gameOverScreen = document.getElementById('game-over');
+        const endTitle = document.getElementById('end-title');
+        const endMessage = document.getElementById('end-message');
+
+        // Scénarios narratifs avec leurs scènes 3D
+        const storyScenes = {
+            start: {
+                text: "Vous vous réveillez en sursaut. Il est 23h47. Un bruit sourd vient du rez-de-chaussée de votre maison. Vous êtes seul... ou du moins, vous le pensiez.",
+                choices: [
+                    { text: "Descendre immédiatement pour vérifier", next: 'investigate_stairs', sanity: -10 },
+                    { text: "Regarder par la fenêtre d'abord", next: 'check_window', sanity: -5 },
+                    { text: "Barricader la porte et appeler la police", next: 'call_police', sanity: 0 }
+                ],
+                scene3D: 'bedroom'
+            },
+            investigate_stairs: {
+                text: "Vous descendez les escaliers. Chaque marche grince sinistrement. En bas, la porte d'entrée est grande ouverte. Le vent glacial s'engouffre dans la maison.",
+                choices: [
+                    { text: "Explorer le salon", next: 'explore_living', sanity: -15 },
+                    { text: "Vérifier la cuisine", next: 'explore_kitchen', sanity: -15 },
+                    { text: "Fermer la porte et remonter", next: 'close_door', sanity: -10 }
+                ],
+                scene3D: 'hallway'
+            },
+            check_window: {
+                text: "Vous vous approchez de la fenêtre. Dehors, sous le lampadaire, une silhouette immobile vous fixe. Elle ne bouge pas, ne respire pas.",
+                choices: [
+                    { text: "Descendre affronter l'intrus", next: 'confront_outside', sanity: -20 },
+                    { text: "Éteindre toutes les lumières", next: 'lights_off', sanity: -15 },
+                    { text: "Continuer à observer", next: 'keep_watching', sanity: -25 }
+                ],
+                scene3D: 'bedroom_window'
+            },
+            explore_living: {
+                text: "Le salon est dans un état chaotique. Les meubles sont renversés. La télévision grésille avec de la neige statique. Quelque chose a écrit sur le mur : 'PARS'.",
+                choices: [
+                    { text: "Chercher une arme", next: 'find_weapon', sanity: -10 },
+                    { text: "Fuir par la porte arrière", next: 'escape_back', sanity: -20 },
+                    { text: "Monter au grenier", next: 'attic', sanity: -25 }
+                ],
+                scene3D: 'living_room'
+            },
+            explore_kitchen: {
+                text: "La cuisine est plongée dans le noir. Votre lampe torche révèle des traces de sang sur le carrelage. Elles mènent à la cave. Vous entendez un grattement sous vos pieds.",
+                choices: [
+                    { text: "Descendre dans la cave", next: 'basement', sanity: -30 },
+                    { text: "Sortir de la maison immédiatement", next: 'escape_now', sanity: -15 },
+                    { text: "Prendre un couteau et retourner au salon", next: 'explore_living', sanity: -10 }
+                ],
+                scene3D: 'kitchen'
+            },
+            find_weapon: {
+                text: "Vous trouvez une barre de fer. Soudain, toutes les lumières s'éteignent. Dans le noir total, vous entendez une respiration rauque... qui n'est pas la vôtre.",
+                choices: [
+                    { text: "Allumer votre téléphone", next: 'phone_light', sanity: -20 },
+                    { text: "Rester immobile", next: 'stay_still', sanity: -25 },
+                    { text: "Frapper dans le noir", next: 'swing_blind', sanity: -30 }
+                ],
+                scene3D: 'living_room_dark'
+            },
+            basement: {
+                text: "La cave est humide et froide. Au fond, vous voyez une porte que vous n'aviez jamais remarquée. Elle est entrouverte. Une lumière rouge palpite de l'autre côté.",
+                choices: [
+                    { text: "Ouvrir la porte mystérieuse", next: 'red_door', sanity: -40 },
+                    { text: "Remonter en courant", next: 'flee_basement', sanity: -20 },
+                    { text: "Chercher des réponses dans la cave", next: 'search_basement', sanity: -25 }
+                ],
+                scene3D: 'basement'
+            },
+            red_door: {
+                text: "Vous ouvrez la porte. De l'autre côté, vous vous voyez vous-même, assis sur votre lit, endormi. Tout cela n'était qu'un cauchemar... Ou était-ce la réalité ?",
+                choices: [
+                    { text: "FIN - Recommencer", next: 'end_nightmare', sanity: 0 }
+                ],
+                scene3D: 'dream_room'
+            },
+            escape_now: {
+                text: "Vous sortez en courant dans la nuit. Derrière vous, la maison semble se refermer sur elle-même. Vous êtes libre... pour l'instant. Mais vous savez que quelque chose vous a suivi.",
+                choices: [
+                    { text: "FIN - Recommencer", next: 'end_escape', sanity: 0 }
+                ],
+                scene3D: 'outside'
+            }
+        };
+
+        // Initialisation Three.js
+        function init() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x000000, 1, 25);
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.6, 5);
+
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            clock = new THREE.Clock();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function clearScene() {
+            while(scene.children.length > 0) { 
+                scene.remove(scene.children[0]); 
+            }
+            interactableObjects = [];
+        }
+
+        function create3DScene(sceneType) {
+            clearScene();
+            
+            setupLights();
+
+            switch(sceneType) {
+                case 'bedroom':
+                    createBedroom();
+                    break;
+                case 'bedroom_window':
+                    createBedroomWindow();
+                    break;
+                case 'hallway':
+                    createHallway();
+                    break;
+                case 'living_room':
+                    createLivingRoom();
+                    break;
+                case 'living_room_dark':
+                    createLivingRoomDark();
+                    break;
+                case 'kitchen':
+                    createKitchen();
+                    break;
+                case 'basement':
+                    createBasement();
+                    break;
+                case 'dream_room':
+                    createDreamRoom();
+                    break;
+                case 'outside':
+                    createOutside();
+                    break;
+                default:
+                    createBedroom();
+            }
+        }
+
+        function createBedroom() {
+            // Sol
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(15, 15),
+                new THREE.MeshStandardMaterial({ color: 0x2a1a1a, roughness: 0.8 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Murs
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x3a2a2a });
+            
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(15, 5, 0.5), wallMat);
+            backWall.position.set(0, 2.5, -7);
+            scene.add(backWall);
+
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5, 15), wallMat);
+            leftWall.position.set(-7, 2.5, 0);
+            scene.add(leftWall);
+
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5, 15), wallMat);
+            rightWall.position.set(7, 2.5, 0);
+            scene.add(rightWall);
+
+            // Lit
+            const bed = new THREE.Mesh(
+                new THREE.BoxGeometry(3, 0.5, 4),
+                new THREE.MeshStandardMaterial({ color: 0x1a1a2a })
+            );
+            bed.position.set(-4, 0.25, -5);
+            scene.add(bed);
+
+            // Porte à explorer (rouge)
+            const door = new THREE.Mesh(
+                new THREE.BoxGeometry(2, 3.5, 0.3),
+                new THREE.MeshStandardMaterial({ color: 0x4a0000 })
+            );
+            door.position.set(0, 1.75, 7);
+            door.userData = { type: 'door', action: 'next' };
+            scene.add(door);
+            interactableObjects.push(door);
+
+            camera.position.set(0, 1.6, 3);
+        }
+
+        function createBedroomWindow() {
+            createBedroom();
+            
+            // Fenêtre avec silhouette
+            const window = new THREE.Mesh(
+                new THREE.BoxGeometry(3, 3, 0.1),
+                new THREE.MeshStandardMaterial({ 
+                    color: 0x001144,
+                    transparent: true,
+                    opacity: 0.3
+                })
+            );
+            window.position.set(6, 2, -5);
+            scene.add(window);
+
+            // Silhouette dehors
+            const silhouette = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.5, 0.5, 2, 8),
+                new THREE.MeshStandardMaterial({ color: 0x000000 })
+            );
+            silhouette.position.set(6, 1, -8);
+            scene.add(silhouette);
+        }
+
+        function createHallway() {
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(4, 20),
+                new THREE.MeshStandardMaterial({ color: 0x1a1a1a })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a });
+            
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5, 20), wallMat);
+            leftWall.position.set(-2, 2.5, 0);
+            scene.add(leftWall);
+
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5, 20), wallMat);
+            rightWall.position.set(2, 2.5, 0);
+            scene.add(rightWall);
+
+            // Porte de sortie
+            const door = new THREE.Mesh(
+                new THREE.BoxGeometry(2, 3.5, 0.3),
+                new THREE.MeshStandardMaterial({ color: 0x4a0000 })
+            );
+            door.position.set(0, 1.75, -9);
+            door.userData = { type: 'door', action: 'next' };
+            scene.add(door);
+            interactableObjects.push(door);
+
+            camera.position.set(0, 1.6, 8);
+        }
+
+        function createLivingRoom() {
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(20, 20),
+                new THREE.MeshStandardMaterial({ color: 0x2a1a1a })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            // Télévision avec lumière bleue
+            const tv = new THREE.Mesh(
+                new THREE.BoxGeometry(3, 2, 0.2),
+                new THREE.MeshStandardMaterial({ 
+                    color: 0x4444ff,
+                    emissive: 0x2222ff
+                })
+            );
+            tv.position.set(0, 2, -8);
+            scene.add(tv);
+
+            // Meubles renversés
+            for(let i = 0; i < 5; i++) {
+                const furniture = new THREE.Mesh(
+                    new THREE.BoxGeometry(1, 1, 1),
+                    new THREE.MeshStandardMaterial({ color: 0x3a2a1a })
+                );
+                furniture.position.set(
+                    Math.random() * 10 - 5,
+                    0.5,
+                    Math.random() * 10 - 5
+                );
+                furniture.rotation.z = Math.PI / 4;
+                scene.add(furniture);
+            }
+
+            // Porte de sortie
+            const door = new THREE.Mesh(
+                new THREE.BoxGeometry(2, 3.5, 0.3),
+                new THREE.MeshStandardMaterial({ color: 0x4a0000 })
+            );
+            door.position.set(8, 1.75, 0);
+            door.userData = { type: 'door', action: 'next' };
+            scene.add(door);
+            interactableObjects.push(door);
+
+            camera.position.set(0, 1.6, 7);
+        }
+
+        function createLivingRoomDark() {
+            createLivingRoom();
+            scene.fog = new THREE.Fog(0x000000, 1, 10);
+        }
+
+        function createKitchen() {
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(12, 12),
+                new THREE.MeshStandardMaterial({ color: 0x333333 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            // Tables de cuisine
+            const counter = new THREE.Mesh(
+                new THREE.BoxGeometry(8, 1, 1.5),
+                new THREE.MeshStandardMaterial({ color: 0x4a4a4a })
+            );
+            counter.position.set(0, 1, -4);
+            scene.add(counter);
+
+            // Porte cave (trappe au sol)
+            const trapdoor = new THREE.Mesh(
+                new THREE.BoxGeometry(2, 0.2, 2),
+                new THREE.MeshStandardMaterial({ color: 0x1a0000 })
+            );
+            trapdoor.position.set(-3, 0.1, 0);
+            trapdoor.userData = { type: 'door', action: 'next' };
+            scene.add(trapdoor);
+            interactableObjects.push(trapdoor);
+
+            camera.position.set(0, 1.6, 4);
+        }
+
+        function createBasement() {
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(15, 15),
+                new THREE.MeshStandardMaterial({ color: 0x0a0a0a })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            // Porte mystérieuse rouge
+            const redDoor = new THREE.Mesh(
+                new THREE.BoxGeometry(2, 3.5, 0.3),
+                new THREE.MeshStandardMaterial({ 
+                    color: 0xff0000,
+                    emissive: 0x880000
+                })
+            );
+            redDoor.position.set(0, 1.75, -7);
+            redDoor.userData = { type: 'door', action: 'next' };
+            scene.add(redDoor);
+            interactableObjects.push(redDoor);
+
+            camera.position.set(0, 1.6, 5);
+
+            // Lumière rouge pulsante
+            const redLight = new THREE.PointLight(0xff0000, 2, 15);
+            redLight.position.set(0, 2, -6);
+            scene.add(redLight);
+        }
+
+        function createDreamRoom() {
+            createBedroom();
+            
+            // Vous-même endormi sur le lit
+            const sleepingFigure = new THREE.Mesh(
+                new THREE.BoxGeometry(1, 0.5, 2),
+                new THREE.MeshStandardMaterial({ color: 0x4a4a4a })
+            );
+            sleepingFigure.position.set(-4, 0.5, -5);
+            scene.add(sleepingFigure);
+        }
+
+        function createOutside() {
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(50, 50),
+                new THREE.MeshStandardMaterial({ color: 0x0a2a0a })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            scene.add(ground);
+
+            // Maison au loin
+            const house = new THREE.Mesh(
+                new THREE.BoxGeometry(8, 6, 8),
+                new THREE.MeshStandardMaterial({ color: 0x2a2a2a })
+            );
+            house.position.set(0, 3, -15);
+            scene.add(house);
+
+            camera.position.set(0, 1.6, 10);
+        }
+
+        function setupLights() {
+            const ambient = new THREE.AmbientLight(0x0a0a1a, 0.2);
+            scene.add(ambient);
+
+            const flashlight = new THREE.SpotLight(0xffffdd, 1.5, 20, Math.PI / 6, 0.5, 2);
+            flashlight.position.copy(camera.position);
+            flashlight.target = camera;
+            camera.add(flashlight);
+            scene.add(camera);
+
+            const redLight = new THREE.PointLight(0xff0000, 0.5, 20);
+            redLight.position.set(0, 4, 0);
+            scene.add(redLight);
+        }
+
+        function showNarrative(sceneKey) {
+            const sceneData = storyScenes[sceneKey];
+            if (!sceneData) return;
+
+            currentSceneData = sceneData;
+            
+            // Afficher le texte narratif
+            narrativeScreen.style.display = 'flex';
+            narrativeScreen.classList.add('fade-in');
+            narrativeText.textContent = sceneData.text;
+
+            // Créer les boutons de choix
+            choicesContainer.innerHTML = '';
+            sceneData.choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = choice.text;
+                btn.addEventListener('click', () => {
+                    updateSanity(choice.sanity);
+                    
+                    // Vérifier si c'est une fin
+                    if (choice.next.startsWith('end_')) {
+                        endGame(choice.next);
+                    } else {
+                        // Masquer l'écran narratif et passer en mode 3D
+                        narrativeScreen.style.display = 'none';
+                        start3DExploration(sceneData.scene3D, choice.next);
+                    }
+                });
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        function start3DExploration(scene3DType, nextSceneKey) {
+            in3DMode = true;
+            create3DScene(scene3DType);
+            
+            // Stocker la prochaine scène narrative
+            currentSceneData.nextSceneKey = nextSceneKey;
+            
+            // Demander le verrouillage de la souris
+            canvas.requestPointerLock();
+            
+            objectiveText.textContent = 'Explorez et trouvez la porte pour continuer';
+            
+            if (!gameStarted) {
+                gameStarted = true;
+                animate();
+            }
+        }
+
+        function checkInteraction() {
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const intersects = raycaster.intersectObjects(interactableObjects);
+            
+            if (intersects.length > 0) {
+                const obj = intersects[0].object;
+                if (intersects[0].distance < 3) {
+                    interactionPrompt.style.display = 'block';
+                    return obj;
+                }
+            }
+            
+            interactionPrompt.style.display = 'none';
+            return null;
+        }
+
+        function interact(object) {
+            if (!object) return;
+
+            if (object.userData.type === 'door' && object.userData.action === 'next') {
+                // Retour au mode narratif
+                in3DMode = false;
+                document.exitPointerLock();
+                
+                // Passer à la scène narrative suivante
+                if (currentSceneData && currentSceneData.nextSceneKey) {
+                    showNarrative(currentSceneData.nextSceneKey);
+                }
+            }
+        }
+
+        function updateSanity(change) {
+            sanity = Math.max(0, Math.min(100, sanity + change));
+            sanityFill.style.width = sanity + '%';
+            
+            if (sanity <= 0) {
+                endGame('sanity_loss');
+            }
+        }
+
+        function endGame(endType) {
+            gameStarted = false;
+            in3DMode = false;
+            document.exitPointerLock();
+            narrativeScreen.style.display = 'none';
+            gameOverScreen.style.display = 'flex';
+            
+            switch(endType) {
+                case 'end_nightmare':
+                    endTitle.textContent = 'RÉVEIL';
+                    endMessage.textContent = 'Était-ce vraiment un cauchemar ?';
+                    endTitle.style.color = '#ffaa00';
+                    break;
+                case 'end_escape':
+                    endTitle.textContent = 'VOUS AVEZ SURVÉCU';
+                    endMessage.textContent = 'Mais quelque chose vous suit...';
+                    endTitle.style.color = '#00ff00';
+                    break;
+                case 'sanity_loss':
+                    endTitle.textContent = 'FOLIE';
+                    endMessage.textContent = 'Votre esprit a cédé à la terreur.';
+                    endTitle.style.color = '#ff0000';
+                    break;
+                default:
+                    endTitle.textContent = 'FIN';
+                    endMessage.textContent = 'Merci d\'avoir joué.';
+                    endTitle.style.color = '#888888';
+            }
+        }
+
+        function startTimer() {
+            setInterval(() => {
+                gameTime.minutes++;
+                if (gameTime.minutes >= 60) {
+                    gameTime.minutes = 0;
+                    gameTime.hours++;
+                    if (gameTime.hours >= 24) gameTime.hours = 0;
+                }
+                
+                const h = gameTime.hours.toString().padStart(2, '0');
+                const m = gameTime.minutes.toString().padStart(2, '0');
+                timerEl.textContent = `${h}:${m}`;
+
+                if (in3DMode) {
+                    updateSanity(-1);
+                }
+            }, 5000);
+        }
+
+        // Contrôles
+        document.addEventListener('keydown', (e) => {
+            if (!in3DMode) return;
+            
+            switch (e.code) {
+                case 'KeyW':
+                case 'KeyZ':
+                case 'ArrowUp':
+                    moveForward = true;
+                    break;
+                case 'KeyS':
+                case 'ArrowDown':
+                    moveBackward = true;
+                    break;
+                case 'KeyA':
+                case 'KeyQ':
+                case 'ArrowLeft':
+                    moveLeft = true;
+                    break;
+                case 'KeyD':
+                case 'ArrowRight':
+                    moveRight = true;
+                    break;
+                case 'KeyE':
+                    const obj = checkInteraction();
+                    if (obj) interact(obj);
+                    break;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            switch (e.code) {
+                case 'KeyW':
+                case 'KeyZ':
+                case 'ArrowUp':
+                    moveForward = false;
+                    break;
+                case 'KeyS':
+                case 'ArrowDown':
+                    moveBackward = false;
+                    break;
+                case 'KeyA':
+                case 'KeyQ':
+                case 'ArrowLeft':
+                    moveLeft = false;
+                    break;
+                case 'KeyD':
+                case 'ArrowRight':
+                    moveRight = false;
+                    break;
+            }
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            pointerLocked = document.pointerLockElement === canvas;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!pointerLocked || !in3DMode) return;
+
+            const movementX = e.movementX || 0;
+            const movementY = e.movementY || 0;
+
+            euler.setFromQuaternion(camera.quaternion);
+            euler.y -= movementX * 0.002;
+            euler.x -= movementY * 0.002;
+            euler.x = Math.max(-PI_2, Math.min(PI_2, euler.x));
+            camera.quaternion.setFromEuler(euler);
+        });
+
+        function animate() {
+            if (!gameStarted) return;
+            
+            requestAnimationFrame(animate);
+
+            if (!in3DMode) {
+                renderer.render(scene, camera);
+                return;
+            }
+
+            const delta = clock.getDelta();
+            const speed = 5;
+
+            velocity.x -= velocity.x * 10.0 * delta;
+            velocity.z -= velocity.z * 10.0 * delta;
+
+            direction.z = Number(moveForward) - Number(moveBackward);
+            direction.x = Number(moveRight) - Number(moveLeft);
+            direction.normalize();
+
+            if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
+            if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
+
+            camera.translateX(velocity.x * delta);
+            camera.translateZ(velocity.z * delta);
+
+            // Limites
+            camera.position.x = Math.max(-10, Math.min(10, camera.position.x));
+            camera.position.z = Math.max(-10, Math.min(10, camera.position.z));
+
+            checkInteraction();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Démarrage
+        init();
+        startBtn.addEventListener('click', () => {
+            startScreen.style.display = 'none';
+            startTimer();
+            showNarrative('start');
+        });
+    </script>
+</body>
+</html>
